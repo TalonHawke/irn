@@ -299,8 +299,8 @@ class AIStudioDriver(BaseDriver):
         "input[name='Passwd']",
         "input[autocomplete='current-password']",
     ]
-    INTERCEPT_FIRST_CHUNK_TIMEOUT_S = 180.0
-    INTERCEPT_IDLE_TIMEOUT_S = 75.0
+    INTERCEPT_FIRST_CHUNK_TIMEOUT_S = 600.0
+    INTERCEPT_IDLE_TIMEOUT_S = 300.0
     SEND_CLICK_CONFIRM_TIMEOUT_MS = 2200
     SEND_CLICK_MAX_ATTEMPTS = 3
     MAX_ANTI_CENSORSHIP_NUDGES = 3
@@ -1715,6 +1715,13 @@ class AIStudioDriver(BaseDriver):
 
     async def _ensure_model_selected(self, desired_label: str) -> None:
         """Best-effort apply the configured AI Studio model in the picker UI."""
+        # Model selection is manual: pick the model yourself in the browser window.
+        # The picker-driving code below this return is intentionally unreachable.
+        if not getattr(self, "_manual_model_notice_logged", False):
+            self._manual_model_notice_logged = True
+            Logger.info("Google AI Studio: model selection is manual; skipping the model picker.")
+        return
+
         desired = self._model_config_for_label(desired_label)
         desired_base = str(desired.get("base_id") or "").strip()
         desired_selector = str(desired.get("selector_id") or "").strip()
@@ -3242,6 +3249,10 @@ class AIStudioDriver(BaseDriver):
         return ok
 
     async def set_deepthink_state(self, state: bool) -> None:
+        # Thinking level is manual: set it yourself in the browser window.
+        # The original code below this return is intentionally unreachable.
+        return
+
         current_model = await self._read_current_model_id()
         model_base = str(current_model or "").strip().lower()
         if model_base not in self.THINKING_LEVELS_BY_MODEL:
@@ -3272,7 +3283,8 @@ class AIStudioDriver(BaseDriver):
 
         current_model = await self._read_current_model_id()
         model_base = str(settings.get("model_base_id") or current_model or "").strip().lower()
-        thinking_level = self._normalize_thinking_level(str(settings.get("thinking_level") or ""))
+        # Thinking level is manual: never touch the thinking dropdown/budget/toggle.
+        thinking_level = ""
         if thinking_level and model_base in self.THINKING_BUDGET_BY_MODEL:
             ok = await self._apply_thinking_budget_level(model_base, thinking_level)
             if not ok:
@@ -3426,6 +3438,9 @@ class AIStudioDriver(BaseDriver):
 
     async def _preflight_live_model_matches(self, settings: Dict[str, Any]) -> bool:
         """Return whether the prepared chat still has the expected live model."""
+        # Model selection is manual, so any live model is acceptable.
+        return True
+
         desired_label = str(settings.get("model_label") or "").strip()
         if not desired_label:
             return True
@@ -6185,7 +6200,7 @@ class AIStudioDriver(BaseDriver):
                 request_kwargs: Dict[str, Any] = {
                     "headers": headers,
                     "cookies": cookie_dict,
-                    "timeout": 120.0,
+                    "timeout": 600.0,
                 }
                 if request_body is not None:
                     request_kwargs["content"] = request_body
